@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>С Днём Рождения ❤️</title>
+<title>Доллар 💲</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -18,104 +18,202 @@ html, body {
     font-family: 'Courier New', Courier, monospace;
 }
 
-#heart {
+#stars {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+#dollar {
     position: relative;
-    width: 100vmin;   /* подстраивается под меньшую сторону экрана */
+    width: 100vmin;
     height: 100vmin;
+    z-index: 2;
 }
 
 .word {
     position: absolute;
-    color: #ff0000;
-    font-size: 1.5vmin;
-    line-height: 1;
+    color: #00ff88;
+    font-size: 1.7vmin;
+    font-weight: bold;
     white-space: nowrap;
-    text-shadow: 0 0 1vmin #ff0000, 0 0 2vmin #ff0000;
-    transform: translate(-50%, -50%);
+    text-shadow:
+        0 0 0.6vmin #00ff88,
+        0 0 1.5vmin #00ff88;
+    transform: translate(-50%, -50%) scale(0);
     opacity: 0;
-    animation: pop 0.6s ease-out forwards;
+    animation: pop 0.6s cubic-bezier(.2,.8,.3,1) forwards;
 }
 
 @keyframes pop {
-    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
-    100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+    60% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
 }
 
-.final {
+#dollar.pulse {
+    animation: beat 1.6s ease-in-out infinite;
+}
+@keyframes beat {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+}
+
+.flash {
     position: absolute;
-    bottom: 4vmin;
-    left: 50%;
-    transform: translateX(-50%);
-    color: #ff0000;
-    font-size: 4vmin;
-    font-weight: bold;
-    white-space: nowrap;
-    text-shadow: 0 0 1vmin #ff0000, 0 0 3vmin #ff0000, 0 0 5vmin #ff0000;
+    inset: 0;
+    background: radial-gradient(circle, rgba(0,255,136,0.35), transparent 60%);
     opacity: 0;
-    animation: show 2s ease-in-out forwards;
-    animation-delay: 2.5s;
+    animation: flash 1.6s ease-out forwards;
+    z-index: 1;
+    pointer-events: none;
 }
-
-@keyframes show {
-    0% { opacity: 0; transform: translateX(-50%) scale(0.7); }
-    100% { opacity: 1; transform: translateX(-50%) scale(1); }
+@keyframes flash {
+    0% { opacity: 0; }
+    25% { opacity: 1; }
+    100% { opacity: 0; }
 }
 </style>
 </head>
 <body>
 
-<div id="heart"></div>
-<div class="final">С Днём Рождения! ❤️</div>
+<canvas id="stars"></canvas>
+<div class="flash"></div>
+<div id="dollar"></div>
 
 <script>
-const heart = document.getElementById('heart');
+const canvas = document.getElementById('stars');
+const ctx = canvas.getContext('2d');
+let stars = [];
+function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = innerWidth * dpr;
+    canvas.height = innerHeight * dpr;
+    canvas.style.width = innerWidth + 'px';
+    canvas.style.height = innerHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    stars = Array.from({length: 60}, () => ({
+        x: Math.random() * innerWidth,
+        y: Math.random() * innerHeight,
+        r: Math.random() * 1.4 + 0.3,
+        a: Math.random() * 0.7 + 0.2,
+        s: Math.random() * 0.15 + 0.02
+    }));
+}
+function drawStars() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    stars.forEach(st => {
+        st.y += st.s;
+        if (st.y > innerHeight) st.y = 0;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(150, 255, 200, ${st.a})`;
+        ctx.fill();
+    });
+    requestAnimationFrame(drawStars);
+}
+resizeCanvas();
+drawStars();
+window.addEventListener('resize', () => { resizeCanvas(); buildDollar(); });
 
-// Слова-поздравления
+const dollar = document.getElementById('dollar');
 const words = [
-    "С ДНЁМ РОЖДЕНИЯ", "СЧАСТЬЯ", "ЗДОРОВЬЯ", "ЛЮБВИ", "УДАЧИ",
-    "РАДОСТИ", "ВЕЗЕНИЯ", "ТЕПЛА", "УЛЫБОК", "МЕЧТЫ", "СВЕТА",
-    "ДОБРА", "СИЛ", "ВДОХНОВЕНИЯ", "ГАРМОНИИ", "УСПЕХОВ",
-    "ПРАЗДНИКА", "ЦВЕТОВ", "ПОДАРКОВ", "ДРУЗЕЙ", "СОЛНЦА"
+    "$", "ДОЛЛАР", "БАКС", "КЭШ", "USD", "100$", "500$", "1000$",
+    "MONEY", "$", "ДОЛЛАР", "БАКС", "КЭШ", "USD", "100$",
+    "500$", "1000$", "MONEY", "$", "ДОЛЛАР", "БАКС"
 ];
 
-// Функция, которая рисует сердце
-function buildHeart() {
-    heart.innerHTML = '';
-    const size = heart.clientWidth; // размер контейнера в пикселях
-    const centerX = size / 2;
-    const centerY = size / 2;
+/* Извлекаем точки контура настоящего знака $ через SVG */
+function getDollarPathPoints(size) {
+    return new Promise(resolve => {
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("width", size);
+        svg.setAttribute("height", size);
+        svg.style.position = "absolute";
+        svg.style.left = "-9999px";
 
-    // Количество точек
-    const count = 120;
+        const text = document.createElementNS(svgNS, "text");
+        text.setAttribute("x", size / 2);
+        text.setAttribute("y", size / 2);
+        text.setAttribute("text-anchor", "middle");
+        text.setAttribute("dominant-baseline", "central");
+        text.setAttribute("font-size", size * 0.75);
+        text.setAttribute("font-family", "Arial Black, Impact, sans-serif");
+        text.setAttribute("font-weight", "900");
+        text.textContent = "$";
 
-    for (let i = 0; i < count; i++) {
-        // Параметрическое уравнение сердца
-        const t = (i / count) * Math.PI * 2;
+        svg.appendChild(text);
+        document.body.appendChild(svg);
 
-        // x = 16 sin^3 t
-        // y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t
-        const x = 16 * Math.pow(Math.sin(t), 3);
-        const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+        // Получаем контур текста
+        const bbox = text.getBBox();
+        const path = document.createElementNS(svgNS, "path");
 
-        // Масштабируем под экран
-        const scale = size / 40; // подгоняем размер
-        const left = centerX + x * scale;
-        const top  = centerY + y * scale;
+        // Используем встроенный метод: текст -> path через getBBox приближение
+        // Точнее: рисуем $ на canvas и берём контур
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const cctx = c.getContext('2d');
+        cctx.fillStyle = '#fff';
+        cctx.font = `900 ${size * 0.75}px Arial Black, Impact, sans-serif`;
+        cctx.textAlign = 'center';
+        cctx.textBaseline = 'middle';
+        cctx.fillText('$', size / 2, size / 2);
 
+        const imgData = cctx.getImageData(0, 0, size, size).data;
+        const points = [];
+        const step = Math.max(2, Math.floor(size / 80));
+
+        for (let y = 0; y < size; y += step) {
+            for (let x = 0; x < size; x += step) {
+                const idx = (y * size + x) * 4;
+                if (imgData[idx + 3] > 128) {
+                    // Проверяем, что это край (соседи прозрачные)
+                    const left = x - step >= 0 ? imgData[(y * size + (x - step)) * 4 + 3] : 0;
+                    const right = x + step < size ? imgData[(y * size + (x + step)) * 4 + 3] : 0;
+                    const top = y - step >= 0 ? imgData[((y - step) * size + x) * 4 + 3] : 0;
+                    const bottom = y + step < size ? imgData[((y + step) * size + x) * 4 + 3] : 0;
+                    if (left < 128 || right < 128 || top < 128 || bottom < 128) {
+                        points.push({ x, y });
+                    }
+                }
+            }
+        }
+
+        document.body.removeChild(svg);
+        resolve(points);
+    });
+}
+
+async function buildDollar() {
+    dollar.innerHTML = '';
+    const size = dollar.clientWidth;
+    const cx = size / 2;
+    const cy = size / 2;
+
+    const points = await getDollarPathPoints(size);
+
+    // Прореживаем точки, чтобы слов было не слишком много
+    const target = 130;
+    const step = Math.max(1, Math.floor(points.length / target));
+    const chosen = points.filter((_, i) => i % step === 0);
+
+    chosen.forEach((p, i) => {
         const el = document.createElement('span');
         el.className = 'word';
         el.textContent = words[i % words.length];
-        el.style.left = left + 'px';
-        el.style.top = top + 'px';
-        el.style.animationDelay = (i * 0.02) + 's';
+        el.style.left = p.x + 'px';
+        el.style.top  = p.y + 'px';
+        el.style.animationDelay = (i * 0.018) + 's';
+        dollar.appendChild(el);
+    });
 
-        heart.appendChild(el);
-    }
+    setTimeout(() => dollar.classList.add('pulse'), 2600);
 }
 
-// Запуск и пересчёт при повороте экрана
-buildHeart();
-window.addEventListener('resize', buildHeart);
+buildDollar();
 </script>
 
 </body>
